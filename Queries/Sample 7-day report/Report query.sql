@@ -71,7 +71,7 @@ INNER JOIN #t_report_mapping m
 	AND m.sub_report = @subreport
 GROUP BY tmp.effective_date, tmp.[currency], tmp.entity, tmp.account_code, m.row_sequence
 
-DECLARE @var_report_table TABLE ( -- *** Virtual table to build the report
+DECLARE @var_report_table TABLE ( -- *** Table variable to build the report
 	report_no INT
 	, row_sequence INT
 	, account_name VARCHAR(4000)
