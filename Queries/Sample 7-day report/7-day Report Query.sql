@@ -16,7 +16,7 @@ SELECT DISTINCT account_code -- *** there are duplicates in production
 INTO #t_report_gl
 FROM dbo.SQLTABLE_mapping
 WHERE report_code = @report_code
-AND ( sub_report = @subreport Or sub_report = @subreport_sda ) -- *** main report and schedule of domestic accounts
+AND ( sub_report = @subreport Or sub_report = @subreport_sda ) -- *** main report and SDA
 
 CREATE NONCLUSTERED INDEX idx_t_report_gl ON #t_report_gl (account_code)
 	
@@ -296,7 +296,7 @@ FROM (
 WHERE row_sequence = src.rseq
 
 ---------------------------------------
--- *** Schedule of Domestic Accounts --
+-- *** SDA --
 ---------------------------------------
 
 SELECT tmp.effective_date
@@ -355,7 +355,7 @@ FROM (
 	FROM (
 		SELECT
 			CASE WHEN row_sequence IN (10, 11, 12, 13, 14) THEN 9	-- *** a.
-				WHEN row_sequence IN (4, 5, 6) THEN 3				-- *** Checks and Other Cash Items
+				WHEN row_sequence IN (4, 5, 6) THEN 3				-- *** Checks
 				END row_sequence
 			, [1], [2], [3], [4], [5], [6], [7]
 		FROM @var_report_table
@@ -387,7 +387,7 @@ FROM (
 		, SUM([7]) [7]
 	FROM (
 		SELECT
-			CASE WHEN row_sequence IN (9, 15) THEN 8	-- *** DDL (Demand, Savings, Time)
+			CASE WHEN row_sequence IN (9, 15) THEN 8	-- *** DDL
 				END row_sequence
 			, [1], [2], [3], [4], [5], [6], [7]
 		FROM @var_report_table
@@ -399,7 +399,7 @@ FROM (
 WHERE row_sequence = src.rseq
 AND report_no = 3
 	
-DECLARE @reserves TABLE (
+DECLARE @resv TABLE (
 	row_sequence INT
 	, account_name VARCHAR(500)
 	, account_name_formatting VARCHAR(10)
@@ -414,7 +414,7 @@ DECLARE @reserves TABLE (
 	)
 		
 -- *** Report: Pre-build
-INSERT INTO @reserves (row_sequence
+INSERT INTO @resv (row_sequence
 	, account_name, account_name_formatting
 	, [1], [formatting1]
 	, [2], [formatting2]
@@ -426,7 +426,7 @@ INSERT INTO @reserves (row_sequence
 	, weekly_avg_formatting)
 SELECT r.row_sequence, r.account_name
 	, r.account_name_formatting		
-	, c.[1], r.amt1e_formatting	-- *** IN order as per existing report expression: e, f, g, a, b, c, d
+	, c.[1], r.amt1e_formatting	-- *** In order as per existing report expression: e, f, g, a, b, c, d
 	, c.[2], r.amt1f_formatting
 	, c.[3], r.amt1g_formatting
 	, c.[4], r.amt1a_formatting
@@ -441,23 +441,23 @@ FROM (
 		, CASE row_sequence
 			WHEN 2 THEN 57		-- *** DD
 			WHEN 3 THEN 73		-- *** Add: Due to Local (f)
-			WHEN 5 THEN 3		-- *** Less: Due from Local - Clearing 
-			WHEN 6 THEN 35		-- *** Less: Due from Local - Demand 
+			WHEN 5 THEN 3		-- *** Less: Due from Local - Clear
+			WHEN 6 THEN 35		-- *** Less: Due from Local - Dema 
 			WHEN 8 THEN 130		-- *** Less: DD - Banks 
 			WHEN 15 THEN 58		-- *** SD
 			WHEN 16 THEN 63		-- *** TD
-			WHEN 18 THEN 65		-- *** LTNCD 1
-			WHEN 19 THEN 66		-- *** LTNCD 2
-			WHEN 24 THEN 65		-- *** LTNCD of TD (1)
-			WHEN 25 THEN 66		-- *** LTNCD of TD (2)
+			WHEN 18 THEN 65		-- *** LT 1
+			WHEN 19 THEN 66		-- *** LT 2
+			WHEN 24 THEN 65		-- *** LT of TD (1)
+			WHEN 25 THEN 66		-- *** LT of TD (2)
 			WHEN 26 THEN 77		-- *** DS evidenced by Repo
 			WHEN 27 THEN 80		-- *** IB - Call
 			WHEN 28 THEN 67		-- *** Due to HO/Br/Ag Abroad
 			WHEN 29 THEN 133	-- *** BP
 
-			WHEN 33 THEN 65		-- *** LTNCD 1 (4%) - raw
-			WHEN 34 THEN 66		-- *** LTNCD 2 (4%) - raw
-			WHEN 35 THEN 77		-- *** DS evidenced by Repo (0%) - raw
+			WHEN 33 THEN 65		-- *** LT 1 (4%) - raw
+			WHEN 34 THEN 66		-- *** LT 2 (4%) - raw
+			WHEN 35 THEN 77		-- *** DS evidenced (0%) - raw
 			WHEN 36 THEN 80		-- *** IB - Call (0%) - raw
 			WHEN 37 THEN 67		-- *** Due to HO/Br/Agen.(17%) - raw				
 			WHEN 38 THEN 133	-- *** BP (3%) - raw
@@ -472,27 +472,27 @@ FROM (
 		, amt1c_formatting
 		, amt1d_formatting			
 		, weekly_avg_formatting
-	FROM dbo.SQLTABLE_report_reserves_comp
+	FROM dbo.SQLTABLE_report_resv_comp
 	) r
 LEFT JOIN @var_report_table c
 ON r.report_match = c.row_sequence
 	
-UPDATE @reserves
+UPDATE @resv
 SET [1] = CASE row_sequence																-- *** Day 1
-		WHEN 4 THEN ( SELECT SUM([1]) FROM @reserves WHERE row_sequence IN (2, 3) )		-- *** Total : DD/DT (a)
-		WHEN 7 THEN ( SELECT SUM([1]) FROM @reserves WHERE row_sequence IN (5, 6) )		-- *** Due from Local - Clearing and Demand (b)	
-		WHEN 17 THEN ( SELECT SUM([1]) FROM @reserves WHERE row_sequence IN (18, 19) )	-- *** Total : DD ( c )	
-		WHEN 33 THEN [1] * 0.04															-- *** LTNCD 1 - computed
-		WHEN 34 THEN [1] * 0.04 														-- *** LTNCD 2 - computed
+		WHEN 4 THEN ( SELECT SUM([1]) FROM @resv WHERE row_sequence IN (2, 3) )		-- *** Total : DD/DT (a)
+		WHEN 7 THEN ( SELECT SUM([1]) FROM @resv WHERE row_sequence IN (5, 6) )		-- *** Due from Local (b)	
+		WHEN 17 THEN ( SELECT SUM([1]) FROM @resv WHERE row_sequence IN (18, 19) )	-- *** Total : DD ( c )	
+		WHEN 33 THEN [1] * 0.04															-- *** LT 1 - computed
+		WHEN 34 THEN [1] * 0.04 														-- *** LT 2 - computed
 		WHEN 35 THEN [1] * 0															-- *** DS (0%) - computed
 		WHEN 36 THEN [1] * 0															-- *** IB - Call (0%) - computed
 		WHEN 37 THEN [1] * 0.17															-- *** Due to HO/Br/Ag (17%) - computed
 		WHEN 38 THEN [1] * 0.03															-- *** BP (3%) - computed
 		ELSE [1] END
 	, [2] = CASE row_sequence															-- *** Day 2
-		WHEN 4 THEN ( SELECT SUM([2]) FROM @reserves WHERE row_sequence IN (2, 3) )
-		WHEN 7 THEN ( SELECT SUM([2]) FROM @reserves WHERE row_sequence IN (5, 6) )
-		WHEN 17 THEN ( SELECT SUM([2]) FROM @reserves WHERE row_sequence IN (18, 19) )
+		WHEN 4 THEN ( SELECT SUM([2]) FROM @resv WHERE row_sequence IN (2, 3) )
+		WHEN 7 THEN ( SELECT SUM([2]) FROM @resv WHERE row_sequence IN (5, 6) )
+		WHEN 17 THEN ( SELECT SUM([2]) FROM @resv WHERE row_sequence IN (18, 19) )
 		WHEN 33 THEN [2] * 0.04
 		WHEN 34 THEN [2] * 0.04
 		WHEN 35 THEN [2] * 0
@@ -501,9 +501,9 @@ SET [1] = CASE row_sequence																-- *** Day 1
 		WHEN 38 THEN [2] * 0.03
 		ELSE [2] END
 	, [3] = CASE row_sequence															-- *** Day 3
-		WHEN 4 THEN ( SELECT SUM([3]) FROM @reserves WHERE row_sequence IN (2, 3) )
-		WHEN 7 THEN ( SELECT SUM([3]) FROM @reserves WHERE row_sequence IN (5, 6) )
-		WHEN 17 THEN ( SELECT SUM([3]) FROM @reserves WHERE row_sequence IN (18, 19) )
+		WHEN 4 THEN ( SELECT SUM([3]) FROM @resv WHERE row_sequence IN (2, 3) )
+		WHEN 7 THEN ( SELECT SUM([3]) FROM @resv WHERE row_sequence IN (5, 6) )
+		WHEN 17 THEN ( SELECT SUM([3]) FROM @resv WHERE row_sequence IN (18, 19) )
 		WHEN 33 THEN [3] * 0.04
 		WHEN 34 THEN [3] * 0.04
 		WHEN 35 THEN [3] * 0
@@ -512,9 +512,9 @@ SET [1] = CASE row_sequence																-- *** Day 1
 		WHEN 38 THEN [3] * 0.03
 		ELSE [3] END
 	, [4] = CASE row_sequence															-- *** Day 4
-		WHEN 4 THEN ( SELECT SUM([4]) FROM @reserves WHERE row_sequence IN (2, 3) )
-		WHEN 7 THEN ( SELECT SUM([4]) FROM @reserves WHERE row_sequence IN (5, 6) )
-		WHEN 17 THEN ( SELECT SUM([4]) FROM @reserves WHERE row_sequence IN (18, 19) )
+		WHEN 4 THEN ( SELECT SUM([4]) FROM @resv WHERE row_sequence IN (2, 3) )
+		WHEN 7 THEN ( SELECT SUM([4]) FROM @resv WHERE row_sequence IN (5, 6) )
+		WHEN 17 THEN ( SELECT SUM([4]) FROM @resv WHERE row_sequence IN (18, 19) )
 		WHEN 33 THEN [4] * 0.04
 		WHEN 34 THEN [4] * 0.04
 		WHEN 35 THEN [4] * 0
@@ -523,9 +523,9 @@ SET [1] = CASE row_sequence																-- *** Day 1
 		WHEN 38 THEN [4] * 0.03
 		ELSE [5] END
 	, [5] = CASE row_sequence															-- *** Day 2
-		WHEN 4 THEN ( SELECT SUM([5]) FROM @reserves WHERE row_sequence IN (2, 3) )
-		WHEN 7 THEN ( SELECT SUM([5]) FROM @reserves WHERE row_sequence IN (5, 6) )
-		WHEN 17 THEN ( SELECT SUM([5]) FROM @reserves WHERE row_sequence IN (18, 19) )
+		WHEN 4 THEN ( SELECT SUM([5]) FROM @resv WHERE row_sequence IN (2, 3) )
+		WHEN 7 THEN ( SELECT SUM([5]) FROM @resv WHERE row_sequence IN (5, 6) )
+		WHEN 17 THEN ( SELECT SUM([5]) FROM @resv WHERE row_sequence IN (18, 19) )
 		WHEN 33 THEN [5] * 0.04
 		WHEN 34 THEN [5] * 0.04
 		WHEN 35 THEN [5] * 0
@@ -534,9 +534,9 @@ SET [1] = CASE row_sequence																-- *** Day 1
 		WHEN 38 THEN [5] * 0.03
 		ELSE [5] END		
 	, [6] = CASE row_sequence															-- *** Day 6
-		WHEN 4 THEN ( SELECT SUM([6]) FROM @reserves WHERE row_sequence IN (2, 3) )
-		WHEN 7 THEN ( SELECT SUM([6]) FROM @reserves WHERE row_sequence IN (5, 6) )
-		WHEN 17 THEN ( SELECT SUM([6]) FROM @reserves WHERE row_sequence IN (18, 19) )
+		WHEN 4 THEN ( SELECT SUM([6]) FROM @resv WHERE row_sequence IN (2, 3) )
+		WHEN 7 THEN ( SELECT SUM([6]) FROM @resv WHERE row_sequence IN (5, 6) )
+		WHEN 17 THEN ( SELECT SUM([6]) FROM @resv WHERE row_sequence IN (18, 19) )
 		WHEN 33 THEN [6] * 0.04
 		WHEN 34 THEN [6] * 0.04
 		WHEN 35 THEN [6] * 0
@@ -545,9 +545,9 @@ SET [1] = CASE row_sequence																-- *** Day 1
 		WHEN 38 THEN [6] * 0.03
 		ELSE [6] END		 
 	, [7] = CASE row_sequence															-- *** Day 7
-		WHEN 4 THEN ( SELECT SUM([7]) FROM @reserves WHERE row_sequence IN (2, 3) )
-		WHEN 7 THEN ( SELECT SUM([7]) FROM @reserves WHERE row_sequence IN (5, 6) )
-		WHEN 17 THEN ( SELECT SUM([7]) FROM @reserves WHERE row_sequence IN (18, 19) )
+		WHEN 4 THEN ( SELECT SUM([7]) FROM @resv WHERE row_sequence IN (2, 3) )
+		WHEN 7 THEN ( SELECT SUM([7]) FROM @resv WHERE row_sequence IN (5, 6) )
+		WHEN 17 THEN ( SELECT SUM([7]) FROM @resv WHERE row_sequence IN (18, 19) )
 		WHEN 33 THEN [7] * 0.04
 		WHEN 34 THEN [7] * 0.04
 		WHEN 35 THEN [7] * 0
@@ -559,8 +559,8 @@ WHERE row_sequence IN (4, 7, 17, 33, 34, 35, 36, 37, 38) -- *** the ones in the 
 
 
 -- *** Less: Net Due (e)
--- *** Prerequisite of Total : DD - Banks and Net DT Banks (c)
-UPDATE @reserves
+-- *** Prerequisite of Total : DD (c)
+UPDATE @resv
 SET [1] = src_matrix.[1]
 	, [2] = src_matrix.[2]
 	, [3] = src_matrix.[3]
@@ -577,10 +577,10 @@ FROM (
 		, CASE WHEN [C15].[5] > [C11].[5] THEN 0 ELSE [C11].[5] - [C15].[5] END [5]
 		, CASE WHEN [C15].[6] > [C11].[6] THEN 0 ELSE [C11].[6] - [C15].[6] END [6]
 		, CASE WHEN [C15].[7] > [C11].[7] THEN 0 ELSE [C11].[7] - [C15].[7] END [7]
-	FROM @reserves [C15]
+	FROM @resv [C15]
 	LEFT JOIN (
 		SELECT 7 row_sequence, [1], [2], [3], [4], [5], [6], [7]
-		FROM @reserves
+		FROM @resv
 		WHERE row_sequence = 3
 		) [C11]
 	ON [C15].row_sequence = [C11].row_sequence
@@ -589,9 +589,9 @@ FROM (
 WHERE row_sequence = src_matrix.seq
 
 
--- *** Total : DD - Banks and Net DT Banks (c)
--- *** Prerequisite of DD subject to Reserves (d) **
-UPDATE @reserves
+-- *** Total : DD - Banks and Net DT (c)
+-- *** Prerequisite of DD subject to (d) **
+UPDATE @resv
 SET [1] = src.[1]
 	, [2] = src.[2]
 	, [3] = src.[3]
@@ -608,15 +608,15 @@ FROM (
 		, SUM([5]) [5]
 		, SUM([6]) [6]
 		, SUM([7]) [7]
-	FROM @reserves 
+	FROM @resv 
 	WHERE row_sequence IN (8, 9)
 	) src
 WHERE row_sequence = src.seq
 
 
--- *** DD subject to Reserves (d) **
--- *** Prerequisite of DL (12%) and Total DL Subject to Reserves
-UPDATE @reserves
+-- *** DD subject to (d) **
+-- *** Prerequisite of DL (12%) and Total DL Subject to
+UPDATE @resv
 SET [1] = src_matrix.[1]
 	, [2] = src_matrix.[2]
 	, [3] = src_matrix.[3]
@@ -633,17 +633,17 @@ FROM (
 		, CASE WHEN [C15].[5] < [C18].[5] THEN [C12].[5] - [C15].[5] ELSE [C12].[5] - [C18].[5] END [5]
 		, CASE WHEN [C15].[6] < [C18].[6] THEN [C12].[6] - [C15].[6] ELSE [C12].[6] - [C18].[6] END [6]
 		, CASE WHEN [C15].[7] < [C18].[7] THEN [C12].[7] - [C15].[7] ELSE [C12].[7] - [C18].[7] END [7]
-	FROM @reserves [C15] -- ***  Due from LB - Clearing and Demand (b)
+	FROM @resv [C15] -- ***  Due from LB (b)
 	LEFT JOIN (
 		SELECT 7 row_sequence, [1], [2], [3], [4], [5], [6], [7]
-		FROM @reserves
-		WHERE row_sequence = 10  -- *** Total : DD - Banks and Net DT Banks ( c )
+		FROM @resv
+		WHERE row_sequence = 10  -- *** Total : DD ( c )
 		) [C18]
 	ON [C15].row_sequence = [C18].row_sequence
 	LEFT JOIN (
 		SELECT 7 row_sequence, [1], [2], [3], [4], [5], [6], [7]
-		FROM @reserves
-		WHERE row_sequence = 4 -- *** Total : DD/DT Local Banks (a)
+		FROM @resv
+		WHERE row_sequence = 4 -- *** Total : DD/DT Local (a)
 		) [C12]
 	ON [C15].row_sequence = [C12].row_sequence
 	WHERE [C15].row_sequence IN (7)
@@ -651,7 +651,7 @@ FROM (
 WHERE row_sequence = src_matrix.seq
 
 
-UPDATE @reserves
+UPDATE @resv
 SET [1] = CASE WHEN src.seq = 32 THEN src.[1] * 0.12 ELSE src.[1] END
 	, [2] = CASE WHEN src.seq = 32 THEN src.[2] * 0.12 ELSE src.[2] END
 	, [3] = CASE WHEN src.seq = 32 THEN src.[3] * 0.12 ELSE src.[3] END
@@ -668,8 +668,8 @@ FROM (
 		, SUM([5]) [5]
 		, SUM([6]) [6]
 		, SUM([7]) [7]
-	FROM @reserves 
-	WHERE row_sequence IN (11, 15, 16) -- *** DL (12%): Prerequsite of TOTAL REQUIRED RESERVES
+	FROM @resv 
+	WHERE row_sequence IN (11, 15, 16) -- *** DL (12%): Prerequsite of TOTAL REQUIRED
 	UNION
 	SELECT 21 seq
 		, SUM([1]) [1]
@@ -679,13 +679,13 @@ FROM (
 		, SUM([5]) [5]
 		, SUM([6]) [6]
 		, SUM([7]) [7]
-	FROM @reserves 
-	WHERE row_sequence IN (11, 15, 16, 17) -- *** Total DL Subject to Reserves
+	FROM @resv 
+	WHERE row_sequence IN (11, 15, 16, 17) -- *** Total DL Subject to
 	) src
 WHERE row_sequence = src.seq
 
--- *** TOTAL REQUIRED RESERVES
-UPDATE @reserves
+-- *** TOTAL REQUIRED
+UPDATE @resv
 SET [1] = src.[1]
 	, [2] = src.[2]
 	, [3] = src.[3]
@@ -702,17 +702,17 @@ FROM (
 		, SUM([5]) [5]
 		, SUM([6]) [6]
 		, SUM([7]) [7]
-	FROM @reserves 
+	FROM @resv 
 	WHERE row_sequence BETWEEN 32 AND 38
 	) src
 WHERE row_sequence = src.seq
 
 -- *** Get the weekly average if one amount is greater than 0
-UPDATE @reserves
+UPDATE @resv
 SET aveamt = CASE WHEN [1] Is Null THEN Null ELSE ([1] + [2] + [3] + [4] + [5] + [6] + [7])/7 END
 
 -- *** Put a default value (0) to the rows with account names but no values
-UPDATE @reserves
+UPDATE @resv
 SET [1] = 0
 	, [2] = 0
 	, [3] = 0
@@ -744,13 +744,13 @@ SELECT report_no -- *** Identifier for the main report
 	, Null aveamt, Null weekly_avg_formatting
 FROM @var_report_table recs
 WHERE row_sequence NOT IN (
-	45				-- *** Remove as per message of BU on 2022-09-20
-	, 78, 80, 81	-- *** Not in the mapping based on Revised BSP Circular - Nov. 2021 (email received from XXXXX on 2022-09-19)
+	45				-- *** Remove as per message of BU on 
+	, 78, 80, 81	-- *** Not in the mapping based on Revised Circular
 	)
 	
 UNION
 
-SELECT 2 report_no -- *** Identifier for the reserves report
+SELECT 2 report_no -- *** Identifier for the resv report
 	, CONVERT(NUMERIC(5,1), row_sequence) row_sequence
 	, account_name, account_name_formatting
 	, Null record_no, Null record_no_formatting
@@ -762,7 +762,7 @@ SELECT 2 report_no -- *** Identifier for the reserves report
 	, [6], [formatting6]
 	, [7], [formatting7]
 	, aveamt, weekly_avg_formatting
-FROM @reserves
-WHERE row_sequence NOT BETWEEN 48 AND 69 AND row_sequence <> 27-- *** Not in the mapping based on Revised BSP Circular - Nov. 2021
+FROM @resv
+WHERE row_sequence NOT BETWEEN 48 AND 69 AND row_sequence <> 27-- *** Not in the mapping based
 		
 ORDER BY report_no, row_sequence
