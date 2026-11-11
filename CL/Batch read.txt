@@ -1,0 +1,9 @@
+USE ABC;
+GO
+
+:r "C:\Scripts\script_1.sql"
+GO
+:r "C:\Scripts\script_2.sql"
+GO
+:r "C:\Scripts\script_3.sql"
+GO
