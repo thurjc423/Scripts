@@ -1,12 +1,6 @@
 <#
 .DESCRIPTION
     Powershell script to copy the files to the mapped drive.
-
-    For windows task scheduler.
-    -> Args: -NoProfile -ExecutionPolicy Bypass -File "C:\Directory\Copy to Mapped Drive.ps1"
-    
-    For errors in the event viewer:
-    -> Run in Powershell: New-EventLog -LogName "Application" -Source "Arthur"
 #>
 
 [CmdletBinding()]
@@ -52,7 +46,7 @@ try {
 }
 catch {
     Write-EventLog -LogName "Application" `
-               -Source "Arthur" `
+               -Source "Software" `
                -EventId 1001 `
                -EntryType Error `
                -Message "Backup failed: $($_.Exception.Message)"
