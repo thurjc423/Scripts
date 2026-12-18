@@ -1,1 +1,0 @@
-sqlcmd -S LOCAL\AD -U backupadmin -P xxxxxx -Q "BACKUP DATABASE AD TO DISK='F:\Daily\AD_DAILY.BAK'"
