@@ -1,9 +1,7 @@
 USE SalesDB;
 GO
 
--- *** Put this is SP in a job and run it yearly 
-
-CREATE OR ALTER PROCEDURE dbo.p_maintain_yearly_partitions
+CREATE OR ALTER PROCEDURE dbo.p_top_3_sold_items
 	  @In_Begin_Year INT
 	, @In_End_Year	 INT
 	, @IsMostSold	 Bit = 0 -- *** 1=Most sold products, 0=Least sold product
