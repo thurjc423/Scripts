@@ -1,7 +1,0 @@
-1. This is a sample 7-day report excerpted from the actual stored procedure.
-2. Temporary tables are used to store aggregated data extracted from a table containing billions of records (in production).
-3. A row sequence was implemented to ensure that frequent changes to account names do not require updates to the report, as the sequence of accounts remains unchanged. A separate account table with a dedicated GUI is provided to stakeholders to maintain the account names.
-4. Some accounts represent the sum of other accounts in the report. The complete list of these accounts is provided by the stakeholder.
-5. A table variable is used to build the report, as the number of report lines is fewer than 100.
-6. A recursive CTE is used to generate the seven dates.
-7. The table names and majority of the comments have been redacted.
